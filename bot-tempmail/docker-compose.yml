@@ -1,0 +1,13 @@
+services:
+  bot:
+    build: .
+    container_name: tempmail_bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - db_data:/app/data
+
+volumes:
+  db_data:
+    driver: local

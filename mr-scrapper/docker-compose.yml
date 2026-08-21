@@ -1,0 +1,81 @@
+services:
+  # ── PostgreSQL Database ──────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: mrscrap_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mrscrap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mrscrap_secret_2024}
+      POSTGRES_DB: ${POSTGRES_DB:-mrscrap_db}
+    ports:
+      # A porta 5432 está livre (Nosso outro banco é MariaDB), perfeito!
+      - "5432:5432"
+    volumes:
+      # Como é um volume Global, o Banco de Dados vai rodar no SSD NVMe (Velocidade Extrema)
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mrscrap} -d ${POSTGRES_DB:-mrscrap_db}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ──────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: mrscrap_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      # Desviado para a porta 8001 para não colidir com o painel do Portainer!
+      - "8001:8000"
+    volumes:
+      # O PULO DO GATO: As mídias raspadas da internet pelo seu robô vão chover 
+      # direto no HD Mecânico de 500GB! O seu NVMe está a salvo.
+      - /mnt/hd_interno/mrscrap_media:/app/media
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-mrscrap}:${POSTGRES_PASSWORD:-mrscrap_secret_2024}@db:5432/${POSTGRES_DB:-mrscrap_db}
+      - MEDIA_PATH=/app/media
+
+  # ── Angular Frontend ─────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: mrscrap_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # A 4200 está livre, vai abrir no seu navegador sem problemas!
+      - "4200:80"
+
+  # ── Telegram Bot ─────────────────────────────────────────────
+  bot:
+    build:
+      context: ./bot
+      dockerfile: Dockerfile
+    container_name: mrscrap_bot
+    restart: unless-stopped
+    depends_on:
+      - backend
+    env_file:
+      - .env
+    environment:
+      # Atenção: Mantive 8000 porque internamente (na rede fantasma do Docker)
+      # o Backend AINDA responde na 8000. O 8001 é só o acesso do seu Mac de fora!
+      - BACKEND_URL=http://backend:8000
+      - MEDIA_PATH=/app/media
+    volumes:
+      - /mnt/hd_interno/mrscrap_media:/app/media
+
+volumes:
+  # Garante a persistência do Banco Postgres no NVMe
+  postgres_data:
+    driver: local
