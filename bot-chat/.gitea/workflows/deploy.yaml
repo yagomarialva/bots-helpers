@@ -1,0 +1,20 @@
+name: Deploy Castor Bot
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: manaos-runner
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v3
+
+      - name: Build e Up do Docker Compose
+        run: |
+          # Criamos um arquivo .env temporário para o Docker Compose ler
+          echo "TELEGRAM_TOKEN=${{ secrets.TELEGRAM_TOKEN }}" > .env
+          docker compose up -d --build
+          # Apagamos o .env por segurança após o deploy
+          rm .env

@@ -1,0 +1,29 @@
+version: '3.8'
+
+services:
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - castor-network
+
+  castor-bot:
+    build: .
+    container_name: castor-bot
+    restart: always
+    depends_on:
+      - ollama
+    environment:
+      - TELEGRAM_TOKEN=${TELEGRAM_TOKEN}
+    networks:
+      - castor-network
+
+networks:
+  castor-network:
+    driver: bridge
+
+volumes:
+  ollama_data:

@@ -1,0 +1,35 @@
+name: Deploy Automatizado Bot Iskra
+run-name: Deploy disparado por ${{ gitea.actor }}
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-and-deploy:
+    runs-on: manaos-runner  
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v3
+
+      - name: Build da Imagem Docker
+        run: |
+          docker build -t bot-iskra:latest .
+
+      - name: Subir novo container
+        run: |
+          docker stop bot-iskra || true
+          docker rm bot-iskra || true
+          
+          docker run -d \
+            --name bot-iskra \
+            --restart unless-stopped \
+            --network host \
+            -e TELEGRAM_TOKEN="${{ secrets.TELEGRAM_TOKEN }}" \
+            -e CHAT_ID="${{ secrets.CHAT_ID }}" \
+            -e NC_USER="${{ secrets.NC_USER }}" \
+            -e NC_PASS="${{ secrets.NC_PASS }}" \
+            -e AUTORIZADOS="${{ secrets.AUTORIZADOS }}" \
+            bot-iskra:latest

@@ -1,0 +1,47 @@
+name: Deploy Bot Corsário
+run-name: Deploy disparado por ${{ gitea.actor }}
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  deploy:
+    runs-on: manaos-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Build and Run
+        run: |
+          # 1. Limpeza total de segurança
+          docker stop bot-corsario qbittorrent || true
+          docker rm bot-corsario qbittorrent || true
+          
+          # 2. qBittorrent: Com volume de /config e na porta 8091
+          docker run -d \
+            --name qbittorrent \
+            --restart unless-stopped \
+            --network host \
+            -v /home/yago/infra/qbittorrent/config:/config \
+            -v /mnt/nextcloud_external/yagobentes/files/Downloads:/downloads \
+            -e PUID=33 \
+            -e PGID=33 \
+            -e WEBUI_PORT=8091 \
+            linuxserver/qbittorrent:latest
+
+          # 3. Bot Corsário: Host LIMPO (127.0.0.1) para não esbarrar no Nextcloud
+          docker build --no-cache -t bot-corsario .
+          docker run -d \
+            --name bot-corsario \
+            --restart unless-stopped \
+            --network host \
+            -e TELEGRAM_TOKEN="${{ secrets.TELEGRAM_TOKEN }}" \
+            -e CHAT_ID="${{ secrets.CHAT_ID }}" \
+            -e QBIT_HOST="127.0.0.1" \
+            -e QBIT_PORT="8091" \
+            -e QBIT_USER="${{ secrets.QBIT_USER }}" \
+            -e QBIT_PASS="${{ secrets.QBIT_PASS }}" \
+            bot-corsario:latest

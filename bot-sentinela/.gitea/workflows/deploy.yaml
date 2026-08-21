@@ -1,0 +1,38 @@
+name: Deploy Automatizado Sentinela
+run-name: Deploy disparado por ${{ gitea.actor }}
+
+on:
+  push:
+    branches:
+      - main  
+
+jobs:
+  build-and-deploy:
+    runs-on: manaos-runner  
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v3
+
+      - name: Build da Imagem Docker
+        run: |
+          # Constrói a imagem com base no Dockerfile!
+          docker build -t bot-sentinela:latest .
+
+      - name: Subir novo container
+        run: |
+          docker stop bot-sentinela || true
+          docker rm bot-sentinela || true
+          
+          docker run -d \
+            --name bot-sentinela \
+            --restart unless-stopped \
+            --network host \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v /:/host_root:ro \
+            -v /mnt/nextcloud_external:/mnt/nextcloud_external:ro \
+            -v /home/yago/infra/logs:/app/logs:ro \
+            -v /sys/class/thermal:/sys/class/thermal:ro \
+            -v /sys/class/hwmon:/sys/class/hwmon:ro \
+            -e TELEGRAM_TOKEN="${{ secrets.TELEGRAM_TOKEN }}" \
+            -e CHAT_ID="${{ secrets.CHAT_ID }}" \
+            bot-sentinela:latest

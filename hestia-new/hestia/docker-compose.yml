@@ -1,0 +1,90 @@
+
+
+services:
+  # Backend - FastAPI
+  backend:
+    build:
+      context: ./Hestia-backend
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8000"
+    environment:
+      - DATABASE_URL=postgresql://hestia_user:hestia_password@db:5432/hestia_db
+      - SECRET_KEY=your-secret-key-here-change-in-production
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - OLLAMA_URL=http://ollama:11434
+      - TELEGRAM_BOT_TOKEN=8474133606:AAGDiYdvbJoAZqWUFakf_R-mQD6NFiVULWk
+    depends_on:
+      - db
+      - ollama
+#    volumes:
+#      - ./Hestia-backend:/app
+    networks:
+      - hestia-network
+    restart: unless-stopped
+
+  # Database - PostgreSQL
+  db:
+    image: postgres:15
+    environment:
+      - POSTGRES_DB=hestia_db
+      - POSTGRES_USER=hestia_user
+      - POSTGRES_PASSWORD=hestia_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - hestia-network
+    restart: unless-stopped
+
+  # AI Service - Ollama
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - hestia-network
+    restart: unless-stopped
+
+  # Frontend - Next.js
+  frontend:
+    build:
+      context: ./hestia-frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3005:3000"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - backend
+    networks:
+      - hestia-network
+    restart: unless-stopped
+
+  # Nginx - Reverse Proxy
+  nginx:
+    build: ./nginx
+    ports:
+      - "8085:80"
+      - "8443:443"
+#    volumes:
+#      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+#      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - hestia-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  ollama_data:
+
+networks:
+  hestia-network:
+    driver: bridge 

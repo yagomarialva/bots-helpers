@@ -1,0 +1,28 @@
+name: Deploy Downloader Bot
+run-name: Deploy disparado por ${{ gitea.actor }}
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build-and-deploy:
+    runs-on: manaos-runner
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Build
+        run: docker build -t bot-downloader:latest .
+
+      - name: Subir novo container
+        run: |
+          docker stop bot-downloader || true
+          docker rm bot-downloader || true
+          docker run -d \
+            --name bot-downloader \
+            --restart unless-stopped \
+            -e TELEGRAM_TOKEN="${{ secrets.TELEGRAM_TOKEN }}" \
+            -e CHAT_ID="${{ secrets.CHAT_ID }}" \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v /mnt/nextcloud_external/yagobentes/files/Downloads_Bot_Downloader:/app/downloads \
+            bot-downloader:latest

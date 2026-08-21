@@ -1,0 +1,7 @@
+pyTelegramBotAPI
+psutil
+docker
+qbittorrent-api
+python-dotenv
+requests
+beautifulsoup4
